@@ -1,0 +1,65 @@
+using EduHub.API.Middleware;
+using EduHub.Application.Clubs;
+using EduHub.Application.Events;
+using EduHub.Application.Registrations;
+using EduHub.Application.Reports;
+using EduHub.Domain.Abstractions;
+using EduHub.Infrastructure.Persistence;
+using EduHub.Infrastructure.Reports;
+using EduHub.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// [Nhiệm vụ 6] Serilog
+builder.Host.UseSerilog((ctx, cfg) =>
+    cfg.ReadFrom.Configuration(ctx.Configuration)
+       .Enrich.FromLogContext());
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// [Nhiệm vụ 6] ProblemDetails & GlobalExceptionHandler
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// [Nhiệm vụ 1] EF Core + PostgreSQL
+builder.Services.AddDbContext<EduHubDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// [Nhiệm vụ 2-5] Đăng ký DI (Scoped)
+builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+builder.Services.AddScoped<IClubRepository, EfClubRepository>();
+builder.Services.AddScoped<IEventRepository, EfEventRepository>();
+builder.Services.AddScoped<IRegistrationRepository, EfRegistrationRepository>();
+builder.Services.AddScoped<IEventReportQuery, DapperEventReportQuery>();
+
+builder.Services.AddScoped<ClubService>();
+builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<GetEventsQueryHandler>();
+builder.Services.AddScoped<RegisterForEventCommandHandler>();
+builder.Services.AddScoped<GetEventRegistrationsQueryHandler>();
+builder.Services.AddScoped<CancelRegistrationCommandHandler>();
+
+var app = builder.Build();
+
+// [Nhiệm vụ 1] Tự động migrate & seed khi Database:AutoMigrate = true
+if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<EduHubDbContext>();
+    await db.Database.MigrateAsync();
+    await db.SeedAsync();
+}
+
+// [Nhiệm vụ 6] Middleware pipeline (đúng thứ tự để log thấy mã trạng thái sau khi đổi sang ProblemDetails)
+app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.UseSwagger();
+app.UseSwaggerUI();
+app.MapControllers();
+app.Run();
