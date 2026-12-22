@@ -51,5 +51,5 @@ jobs:
           file: EduHub.API/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/eduhub-api:latest
-            ghcr.io/${{ github.repository_owner }}/eduhub-api:${{ github.sha }}
+            ghcr.io/nguyenthingoctran-ctrl/eduhub-api:latest
+            ghcr.io/nguyenthingoctran-ctrl/eduhub-api:${{ github.sha }}
